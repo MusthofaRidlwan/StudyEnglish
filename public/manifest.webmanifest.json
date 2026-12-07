@@ -1,0 +1,14 @@
+{
+  "name": "Speak & Listen",
+  "short_name": "SpeakListen",
+  "description": "Mobile-first English listening and speaking practice for Grade 9 (B1–B2).",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f8fafc",
+  "theme_color": "#4f46e5",
+  "orientation": "portrait",
+  "icons": [
+    { "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}
