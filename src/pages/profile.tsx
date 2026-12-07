@@ -1,110 +1,73 @@
-import { useEffect, useState } from 'react'
-import { Button, Card, Icon, PageHeader, Pill } from '../components'
-import { navigate } from '../router'
+import React, { useState } from 'react'
 import { useApp } from '../store'
+import { Button, Card, ConfirmSheet, Icon, Page, PageHeader, SectionTitle, Segmented } from '../components'
 import type { Pathway } from '../types'
+import { stagger } from '../lib'
 
 export function Profile() {
-  const { state, setPathway, setName, reset, signOut } = useApp()
-  const [name, setNameLocal] = useState(state.name)
-  const [installPrompt, setInstallPrompt] = useState<any>(null)
-  const [saved, setSaved] = useState(false)
-
-  useEffect(() => {
-    const handler = (e: any) => {
-      e.preventDefault()
-      setInstallPrompt(e)
-    }
-    window.addEventListener('beforeinstallprompt', handler)
-    return () => window.removeEventListener('beforeinstallprompt', handler)
-  }, [])
-
-  function saveName() {
-    setName(name.trim() || 'Learner')
-    setSaved(true)
-    window.setTimeout(() => setSaved(false), 1500)
-  }
-
-  async function install() {
-    if (!installPrompt) return
-    installPrompt.prompt()
-    await installPrompt.userChoice
-    setInstallPrompt(null)
-  }
-
-  const pathways: { key: Pathway; label: string }[] = [
-    { key: 'speaking', label: 'Speaking Focus' },
-    { key: 'listening', label: 'Listening Focus' },
-    { key: 'balanced', label: 'Balanced Practice' },
-  ]
+  const { state, setName, setPathway, signOut, reset } = useApp()
+  const [name, setLocalName] = useState(state.name)
+  const [confirm, setConfirm] = useState(false)
+  const dirty = name.trim() !== state.name && name.trim().length > 0
 
   return (
     <div>
-      <PageHeader title="Profile" subtitle="Preferences, privacy, and demo data" />
-      <div className="max-w-2xl mx-auto px-4 py-4 space-y-4">
-        <Card className="p-4">
-          <label className="text-sm font-semibold text-slate-700">Display name</label>
-          <div className="flex gap-2 mt-1">
-            <input value={name} onChange={(e) => setNameLocal(e.target.value)} className="flex-1 rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500" />
-            <Button size="sm" onClick={saveName}>{saved ? 'Saved' : 'Save'}</Button>
+      <PageHeader title="Profile" subtitle="Your settings" />
+      <Page className="space-y-6">
+        <Card as="div" className="p-5 flex items-center gap-4 animate-slide-up">
+          <span className="w-16 h-16 rounded-3xl bg-gradient-to-br from-indigo-500 to-violet-600 text-white text-2xl font-extrabold flex items-center justify-center shadow-glow">
+            {(state.name || 'S').charAt(0).toUpperCase()}
+          </span>
+          <div className="min-w-0">
+            <p className="text-xl font-extrabold truncate">{state.name || 'Student'}</p>
+            <p className="text-sm text-slate-500">{state.points} points · Grade 9</p>
           </div>
         </Card>
 
-        <Card className="p-4">
-          <p className="text-sm font-semibold text-slate-700 mb-2">Learning pathway</p>
-          <div className="space-y-2">
-            {pathways.map((p) => (
-              <button key={p.key} onClick={() => setPathway(p.key)} className={`w-full text-left rounded-xl border px-3 py-2 text-sm flex items-center gap-2 ${state.pathway === p.key ? 'border-indigo-500 bg-indigo-50' : 'border-slate-200'}`}>
-                <span className={`w-4 h-4 rounded-full border-2 flex items-center justify-center ${state.pathway === p.key ? 'border-indigo-600' : 'border-slate-300'}`}>
-                  {state.pathway === p.key && <span className="w-2 h-2 rounded-full bg-indigo-600" />}
-                </span>
-                {p.label}
-              </button>
-            ))}
+        <section className="animate-slide-up" style={stagger(1)}>
+          <SectionTitle>Display name</SectionTitle>
+          <div className="flex gap-2">
+            <input className="field flex-1 min-w-0" value={name} onChange={(e) => setLocalName(e.target.value)} maxLength={24} autoComplete="given-name" />
+            <Button disabled={!dirty} onClick={() => setName(name.trim())}>Save</Button>
           </div>
-          <p className="text-xs text-slate-400 mt-2">All modules stay available regardless of pathway.</p>
-        </Card>
+        </section>
 
-        <Card className="p-4 flex items-center gap-3">
-          <span className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center"><Icon name="cards" /></span>
-          <div className="flex-1">
-            <p className="font-semibold text-slate-800 text-sm">Saved vocabulary</p>
-            <p className="text-xs text-slate-500">{state.savedVocab.length} words saved</p>
-          </div>
-          <Button size="sm" variant="secondary" onClick={() => navigate('/vocabulary')}>Open</Button>
-        </Card>
+        <section className="animate-slide-up" style={stagger(2)}>
+          <SectionTitle>Learning path</SectionTitle>
+          <Segmented<Pathway>
+            options={[{ value: 'speaking', label: 'Speaking' }, { value: 'listening', label: 'Listening' }, { value: 'balanced', label: 'Balanced' }]}
+            value={state.pathway}
+            onChange={setPathway}
+          />
+          <p className="text-xs text-slate-500 mt-2 px-1">Changes which activity we suggest next on your Home screen.</p>
+        </section>
 
-        <Card className="p-4">
-          <p className="text-sm font-semibold text-slate-700 mb-1">Install app</p>
-          <p className="text-xs text-slate-500 mb-2">Add Speak &amp; Listen to your home screen for an app-like experience.</p>
-          {installPrompt ? (
-            <Button size="sm" onClick={install}>Install</Button>
-          ) : (
-            <p className="text-xs text-slate-400">If your browser supports it, use the browser menu → “Add to Home screen”.</p>
-          )}
-        </Card>
+        <section className="animate-slide-up" style={stagger(3)}>
+          <SectionTitle>Install on your phone</SectionTitle>
+          <Card as="div" className="p-4 flex gap-3 text-sm text-slate-600 leading-relaxed">
+            <span className="w-10 h-10 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0"><Icon name="sparkles" /></span>
+            <p>Open this page in Chrome or Safari, then choose <b>Add to Home Screen</b> to use it like an app — it also works offline.</p>
+          </Card>
+        </section>
 
-        <Card className="p-4">
-          <p className="text-sm font-semibold text-slate-700 mb-1">Privacy &amp; recordings</p>
-          <p className="text-xs text-slate-500">
-            In this prototype, progress and preferences are stored only on this device in your browser. Voice recordings are kept only for the current session and are never uploaded. Microphone permission is requested only when you tap Record.
-          </p>
-          <div className="mt-2"><Pill tone="amber"><Icon name="info" className="w-3 h-3" />Demo build — no cloud sync</Pill></div>
-        </Card>
-
-        <div className="space-y-2">
-          <Button variant="secondary" className="w-full" onClick={signOut}>Switch role / sign out</Button>
-          <Button
-            variant="danger"
-            className="w-full"
-            onClick={() => {
-              if (confirm('Reset all local progress, saved words, and assignments on this device?')) reset()
-            }}
-          >
-            Reset demo data
+        <section className="space-y-3 animate-slide-up" style={stagger(4)}>
+          <SectionTitle>Account</SectionTitle>
+          <Button full variant="secondary" onClick={signOut}>Switch role / sign out</Button>
+          <p className="text-xs text-slate-400 px-1 -mt-1">Your progress is kept on this device when you sign out.</p>
+          <Button full variant="ghost" className="text-rose-600 active:bg-rose-50" onClick={() => setConfirm(true)}>
+            <Icon name="trash" className="w-4 h-4" />Reset all progress
           </Button>
-        </div>
-      </div>
+        </section>
+      </Page>
+      {confirm && (
+        <ConfirmSheet
+          title="Reset all progress?"
+          text="This deletes your points, streak, saved words and history from this device. This cannot be undone."
+          confirmLabel="Yes, reset"
+          onConfirm={reset}
+          onClose={() => setConfirm(false)}
+        />
+      )}
     </div>
   )
 }

@@ -1,89 +1,109 @@
-import { useState } from 'react'
-import { Button, Card, Icon, NotFound, PageHeader, Pill, Recorder, SpeakButton, toneBg } from '../components'
-import { pronunciationSets } from '../data'
-import { navigate } from '../router'
+import React, { useState } from 'react'
 import { useApp } from '../store'
+import { navigate } from '../router'
+import { Banner, Button, Card, Icon, ListCard, NotFound, Page, PageHeader, Pill, ProgressBar, Recorder, SpeakButton } from '../components'
+import { completedIds } from '../catalog'
+import { pronunciationSets } from '../data'
+import { haptic } from '../lib'
 
 export function PronunciationList() {
   const { state } = useApp()
-  const done = new Set(state.attempts.map((a) => a.activityId))
+  const done = completedIds(state)
   return (
     <div>
-      <PageHeader title="Pronunciation Corner" subtitle="Listen, repeat, and record" back={() => navigate('/learn')} />
-      <div className="max-w-2xl mx-auto px-4 py-4 space-y-3">
-        {pronunciationSets.map((s) => (
-          <Card key={s.id} onClick={() => navigate(`/pronunciation/${s.id}`)} className="p-4">
-            <div className="flex items-start gap-3">
-              <span className={`w-11 h-11 rounded-xl flex items-center justify-center shrink-0 ${toneBg('violet')}`}><Icon name="wave" /></span>
-              <div className="flex-1 min-w-0">
-                <p className="font-bold text-slate-900">{s.title}</p>
-                <p className="text-xs text-slate-500">{s.description}</p>
-                <div className="flex gap-1.5 mt-2 flex-wrap">
-                  <Pill tone="indigo">{s.type}</Pill>
-                  {done.has(s.id) && <Pill tone="emerald"><Icon name="check" className="w-3 h-3" />Completed</Pill>}
-                </div>
-              </div>
-              <Icon name="right" className="text-slate-400 mt-2" />
-            </div>
-          </Card>
+      <PageHeader title="Pronunciation" subtitle="Listen, repeat and compare" back="/learn" />
+      <Page className="space-y-3">
+        {pronunciationSets.map((p, i) => (
+          <ListCard
+            key={p.id}
+            index={i}
+            icon="wave"
+            tone="violet"
+            title={p.title}
+            subtitle={p.description}
+            done={done.has(p.id)}
+            onClick={() => navigate(`/pronunciation/${p.id}`)}
+            pills={<><Pill tone="violet">{p.type}</Pill><Pill>{p.items.length} items</Pill></>}
+          />
         ))}
-      </div>
+      </Page>
     </div>
   )
 }
 
 export function PronunciationDetail({ id }: { id: string }) {
-  const { completeAttempt, state } = useApp()
-  const set = pronunciationSets.find((x) => x.id === id)
-  const [recording, setRecording] = useState('')
-  const [submitted, setSubmitted] = useState(false)
+  const { completeAttempt } = useApp()
+  const set = pronunciationSets.find((p) => p.id === id)
+  const [i, setI] = useState(0)
+  const [rec, setRec] = useState<string | null>(null)
+  const [practised, setPractised] = useState(false)
+  const [done, setDone] = useState(false)
+  if (!set) return <NotFound back="/pronunciation" />
 
-  if (!set) return <NotFound onBack={() => navigate('/pronunciation')} />
+  const item = set.items[i]
+  const last = i === set.items.length - 1
+  // Recording is optional (no mic / permission denied must never block progress).
+  const canContinue = !!rec || practised
 
-  const done = state.attempts.some((a) => a.activityId === set.id)
-
-  function submit() {
-    setSubmitted(true)
-    completeAttempt({ module: 'pronunciation', activityId: set!.id, title: set!.title })
+  function next() {
+    if (!set) return
+    haptic(10)
+    if (last) {
+      setDone(true)
+      completeAttempt({ module: 'pronunciation', activityId: set.id, title: set.title })
+    } else {
+      setI(i + 1); setRec(null); setPractised(false)
+    }
   }
 
   return (
     <div>
-      <PageHeader title={set.title} subtitle={set.type} back={() => navigate('/pronunciation')} />
-      <div className="max-w-2xl mx-auto px-4 py-4 space-y-4">
-        <Card className="p-4">
-          <p className="text-sm text-slate-600">{set.description}</p>
-          {done && <div className="mt-2"><Pill tone="emerald">Already completed</Pill></div>}
-        </Card>
-
-        <div className="space-y-2">
-          {set.items.map((item, i) => (
-            <Card key={i} className="p-3 flex items-center gap-3">
-              <span className="w-6 h-6 rounded-full bg-slate-100 text-slate-600 text-xs font-bold flex items-center justify-center">{i + 1}</span>
-              <div className="flex-1 min-w-0">
-                <p className="text-sm font-semibold text-slate-800">{item.text}</p>
-                {item.hint && <p className="text-xs text-slate-500">{item.hint}</p>}
-              </div>
-              <SpeakButton text={item.text.replace(/\s*\/.*$/, '')} label="" />
-            </Card>
-          ))}
-        </div>
-
-        <Card className="p-4">
-          <h3 className="text-sm font-bold text-slate-800 mb-2">Practise by recording</h3>
-          <p className="text-xs text-slate-500 mb-2">Read each line aloud, then listen back and compare with the model audio.</p>
-          <Recorder onChange={setRecording} />
-        </Card>
-
-        {!submitted ? (
-          <Button className="w-full" disabled={!recording} onClick={submit}>Finish practice</Button>
+      <PageHeader title={set.title} subtitle={set.type} back="/pronunciation" />
+      <Page className="space-y-5">
+        {done ? (
+          <div className="space-y-4 pt-4">
+            <Banner tone="violet" icon="trophy" title="Practice complete!">You practised all {set.items.length} items. Come back tomorrow for even clearer speech.</Banner>
+            <div className="grid grid-cols-2 gap-3">
+              <Button variant="secondary" onClick={() => { setDone(false); setI(0); setRec(null); setPractised(false) }}>Repeat</Button>
+              <Button onClick={() => navigate('/pronunciation')}>More sets</Button>
+            </div>
+          </div>
         ) : (
-          <Card className="p-4 bg-emerald-50 border-emerald-200">
-            <p className="font-bold text-emerald-800">Practice completed!</p>
-            <p className="text-sm text-emerald-700 mt-1">Recording is only stored in this session — nothing is uploaded. Keep comparing your audio with the model.</p>
-          </Card>
+          <div key={i} className="space-y-5 animate-fade-up">
+            <div>
+              <div className="flex items-center justify-between mb-2">
+                <span className="text-xs font-bold text-slate-400 tabular-nums">Item {i + 1} of {set.items.length}</span>
+                <Pill tone="violet">{set.type}</Pill>
+              </div>
+              <ProgressBar value={((i + 1) / set.items.length) * 100} tone="violet" />
+            </div>
+
+            <Card as="div" className="p-6 text-center">
+              <p className="text-[28px] leading-snug font-extrabold tracking-tight break-words">{item.text}</p>
+              {item.hint && <p className="mt-3 inline-block rounded-full bg-violet-50 text-violet-700 text-sm font-semibold px-3.5 py-1.5">{item.hint}</p>}
+              <div className="mt-5 flex justify-center"><SpeakButton text={item.text} label="Listen to the model" variant="soft" /></div>
+            </Card>
+
+            <div>
+              <p className="text-[11px] font-extrabold tracking-[.12em] uppercase text-slate-400 px-1 mb-2.5">Now you</p>
+              <Recorder onChange={setRec} />
+              {!rec && (
+                <button
+                  onClick={() => { setPractised((p) => !p); haptic(6) }}
+                  className="mt-3 w-full flex items-center gap-3 rounded-2xl p-2.5 text-left active:bg-slate-100 transition-colors"
+                >
+                  <span className={`w-6 h-6 rounded-lg border-2 flex items-center justify-center transition-all duration-300 ease-spring ${practised ? 'bg-emerald-500 border-emerald-500 text-white scale-110' : 'border-slate-300'}`}>
+                    {practised && <Icon name="check" className="w-3.5 h-3.5" />}
+                  </span>
+                  <span className="text-sm text-slate-600">I practised out loud (no recording)</span>
+                </button>
+              )}
+            </div>
+
+            <Button full size="lg" disabled={!canContinue} onClick={next}>{last ? 'Finish practice' : 'Next item'}<Icon name="right" className="w-5 h-5" /></Button>
+          </div>
         )}
-      </div>
+      </Page>
     </div>
   )
 }

@@ -1,6 +1,70 @@
 /** @type {import('tailwindcss').Config} */
 export default {
   content: ['./index.html', './src/**/*.{js,ts,jsx,tsx}'],
-  theme: { extend: {} },
+  // Hover styles only on devices that really hover → no "sticky hover" on phones.
+  future: { hoverOnlyWhenSupported: true },
+  theme: {
+    extend: {
+      fontFamily: {
+        sans: ['"Plus Jakarta Sans"', 'ui-sans-serif', 'system-ui', 'sans-serif'],
+      },
+      keyframes: {
+        fadeIn: { '0%': { opacity: '0' }, '100%': { opacity: '1' } },
+        fadeOut: { '0%': { opacity: '1' }, '100%': { opacity: '0' } },
+        fadeUp: { '0%': { opacity: '0', transform: 'translateY(10px)' }, '100%': { opacity: '1', transform: 'translateY(0)' } },
+        slideUp: { '0%': { opacity: '0', transform: 'translateY(16px)' }, '100%': { opacity: '1', transform: 'translateY(0)' } },
+        slideInRight: { '0%': { opacity: '0', transform: 'translateX(28px)' }, '100%': { opacity: '1', transform: 'translateX(0)' } },
+        slideInLeft: { '0%': { opacity: '0', transform: 'translateX(-28px)' }, '100%': { opacity: '1', transform: 'translateX(0)' } },
+        scaleIn: { '0%': { opacity: '0', transform: 'scale(.94)' }, '100%': { opacity: '1', transform: 'scale(1)' } },
+        popIn: { '0%': { opacity: '0', transform: 'scale(.7)' }, '60%': { opacity: '1', transform: 'scale(1.08)' }, '100%': { opacity: '1', transform: 'scale(1)' } },
+        popSoft: { '0%': { transform: 'scale(.97)' }, '50%': { transform: 'scale(1.025)' }, '100%': { transform: 'scale(1)' } },
+        sheetUp: { '0%': { transform: 'translateY(100%)' }, '100%': { transform: 'translateY(0)' } },
+        sheetDown: { '0%': { transform: 'translateY(0)' }, '100%': { transform: 'translateY(100%)' } },
+        toastIn: { '0%': { opacity: '0', transform: 'translateY(-16px) scale(.96)' }, '100%': { opacity: '1', transform: 'translateY(0) scale(1)' } },
+        toastOut: { '0%': { opacity: '1', transform: 'translateY(0) scale(1)' }, '100%': { opacity: '0', transform: 'translateY(-12px) scale(.96)' } },
+        shake: { '0%,100%': { transform: 'translateX(0)' }, '20%': { transform: 'translateX(-6px)' }, '40%': { transform: 'translateX(5px)' }, '60%': { transform: 'translateX(-4px)' }, '80%': { transform: 'translateX(3px)' } },
+        pulseRing: { '0%': { transform: 'scale(1)', opacity: '.55' }, '100%': { transform: 'scale(1.9)', opacity: '0' } },
+        eq: { '0%,100%': { transform: 'scaleY(.3)' }, '50%': { transform: 'scaleY(1)' } },
+        float: { '0%,100%': { transform: 'translateY(0)' }, '50%': { transform: 'translateY(-8px)' } },
+        bounceSoft: { '0%,100%': { transform: 'translateY(0)' }, '50%': { transform: 'translateY(-4px)' } },
+        shimmer: { '100%': { transform: 'translateX(100%)' } },
+        confetti: {
+          '0%': { opacity: '1', transform: 'translate3d(0,-10px,0) rotate(0deg)' },
+          '100%': { opacity: '0', transform: 'translate3d(var(--dx),105vh,0) rotate(var(--rot))' },
+        },
+      },
+      animation: {
+        'fade-in': 'fadeIn .3s ease-out both',
+        'fade-out': 'fadeOut .22s ease-in both',
+        // `backwards` (not `both`): no leftover transform afterwards, so `position: fixed/sticky` children keep working.
+        'fade-up': 'fadeUp .4s cubic-bezier(.16,1,.3,1) backwards',
+        'slide-up': 'slideUp .5s cubic-bezier(.16,1,.3,1) backwards',
+        'slide-in-right': 'slideInRight .38s cubic-bezier(.16,1,.3,1) backwards',
+        'slide-in-left': 'slideInLeft .38s cubic-bezier(.16,1,.3,1) backwards',
+        'scale-in': 'scaleIn .3s cubic-bezier(.16,1,.3,1) backwards',
+        'pop-in': 'popIn .5s cubic-bezier(.16,1,.3,1) both',
+        'pop-soft': 'popSoft .35s ease-out',
+        'sheet-up': 'sheetUp .38s cubic-bezier(.16,1,.3,1) both',
+        'sheet-down': 'sheetDown .22s ease-in both',
+        'toast-in': 'toastIn .4s cubic-bezier(.16,1,.3,1) both',
+        'toast-out': 'toastOut .25s ease-in both',
+        shake: 'shake .4s ease-in-out',
+        'pulse-ring': 'pulseRing 1.4s ease-out infinite',
+        eq: 'eq .9s ease-in-out infinite',
+        float: 'float 4s ease-in-out infinite',
+        'bounce-soft': 'bounceSoft 2s ease-in-out infinite',
+        shimmer: 'shimmer 1.6s infinite',
+        confetti: 'confetti 1.7s cubic-bezier(.2,.7,.3,1) forwards',
+      },
+      boxShadow: {
+        soft: '0 1px 2px rgba(15,23,42,0.04), 0 4px 12px rgba(15,23,42,0.05)',
+        card: '0 1px 2px rgba(15,23,42,0.04), 0 10px 28px rgba(15,23,42,0.09)',
+        glow: '0 8px 24px -6px rgba(79,70,229,0.55)',
+      },
+      transitionTimingFunction: {
+        spring: 'cubic-bezier(.16,1,.3,1)',
+      },
+    },
+  },
   plugins: [],
 }

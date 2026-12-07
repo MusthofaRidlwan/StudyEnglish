@@ -1,177 +1,213 @@
-import { Card, Icon, type IconName, Pill, ProgressBar, EmptyState, toneBg } from '../components'
-import { challenges, listeningActivities, pronunciationSets, roleplays } from '../data'
-import { formatDate } from '../lib'
-import { navigate } from '../router'
+import React from 'react'
 import { useApp } from '../store'
+import { navigate } from '../router'
+import { Card, Icon, ListCard, Page, PageHeader, Pill, ProgressBar, SectionTitle, moduleIcon, moduleTone, toneSoft, type IconName, type Tone } from '../components'
+import { catalog, catalogById, completedIds, moduleLabel } from '../catalog'
+import { challenges, vocabEntries } from '../data'
+import { effectiveStreak, formatDate, formatDue, isOverdue, stagger } from '../lib'
+import { AnimatedNumber } from '../ui-polish'
 import type { AppState, ModuleKey } from '../types'
 
-type Rec = { module: ModuleKey; id: string; title: string; subtitle: string; href: string }
-
-function allItems(): Rec[] {
-  return [
-    ...listeningActivities.map((a) => ({ module: 'listening' as const, id: a.id, title: a.title, subtitle: `Listening · ${a.level} · ${a.minutes} min`, href: `/listening/${a.id}` })),
-    ...roleplays.map((r) => ({ module: 'speaking' as const, id: r.id, title: r.title, subtitle: `Speaking · ${r.level} · ${r.minutes} min`, href: `/speaking/${r.id}` })),
-    ...pronunciationSets.map((p) => ({ module: 'pronunciation' as const, id: p.id, title: p.title, subtitle: `Pronunciation · ${p.type}`, href: `/pronunciation/${p.id}` })),
-    ...challenges.map((c) => ({ module: 'challenge' as const, id: c.id, title: c.title, subtitle: `Challenge · ${c.minutes} min`, href: `/challenges/${c.id}` })),
-  ]
-}
-
-export function recommend(state: AppState): Rec {
-  const done = new Set(state.attempts.map((a) => a.activityId))
-  const items = allItems()
-  const pref: ModuleKey[] =
-    state.pathway === 'speaking'
-      ? ['speaking', 'pronunciation', 'listening', 'challenge']
-      : state.pathway === 'listening'
-      ? ['listening', 'challenge', 'speaking', 'pronunciation']
-      : ['listening', 'speaking', 'challenge', 'pronunciation']
-  for (const m of pref) {
-    const found = items.find((i) => i.module === m && !done.has(i.id))
-    if (found) return found
+function recommend(state: AppState) {
+  const done = completedIds(state)
+  const order: ModuleKey[] =
+    state.pathway === 'speaking' ? ['speaking', 'pronunciation', 'listening', 'challenge']
+    : state.pathway === 'listening' ? ['listening', 'challenge', 'speaking', 'pronunciation']
+    : ['listening', 'speaking', 'pronunciation', 'challenge']
+  for (const m of order) {
+    const next = catalog.find((c) => c.module === m && !done.has(c.id))
+    if (next) return next
   }
-  return items.find((i) => !done.has(i.id)) || items[0]
-}
-
-function Stat({ label, value, icon }: { label: string; value: React.ReactNode; icon: IconName }) {
-  return (
-    <div className="bg-white/10 rounded-xl p-2.5 text-center">
-      <Icon name={icon} className="w-4 h-4 mx-auto text-indigo-200" />
-      <p className="text-lg font-bold leading-tight">{value}</p>
-      <p className="text-[10px] text-indigo-200">{label}</p>
-    </div>
-  )
-}
-
-function SkillCard({ title, desc, icon, href, tone }: { title: string; desc: string; icon: IconName; href: string; tone: string }) {
-  return (
-    <button onClick={() => navigate(href)} className="text-left bg-white rounded-2xl border border-slate-200 p-4 shadow-sm active:scale-[.99] transition">
-      <span className={`w-10 h-10 rounded-xl flex items-center justify-center ${toneBg(tone)}`}><Icon name={icon} /></span>
-      <p className="mt-3 font-bold text-slate-900 text-sm">{title}</p>
-      <p className="text-xs text-slate-500">{desc}</p>
-    </button>
-  )
+  return catalog[0]
 }
 
 export function Home() {
   const { state } = useApp()
-  const rec = recommend(state)
+  const done = completedIds(state)
+  const next = recommend(state)
+  const allDone = done.size >= catalog.length
+  const streak = effectiveStreak(state)
   const mission = challenges[new Date().getDate() % challenges.length]
-  const completedCount = new Set(state.attempts.map((a) => a.activityId)).size
-  const total = allItems().length
+  const pending = state.assignments.filter((a) => !done.has(a.activityId))
+  const finished = state.assignments.length - pending.length
+  const pct = Math.round((done.size / catalog.length) * 100)
+  const hour = new Date().getHours()
+  const greeting = hour < 11 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening'
+
+  const stats: { label: string; value: number; icon: IconName }[] = [
+    { label: 'Streak', value: streak, icon: 'flame' },
+    { label: 'Points', value: state.points, icon: 'star' },
+    { label: 'Saved words', value: state.savedVocab.length, icon: 'cards' },
+  ]
+
+  const skills: { key: string; title: string; icon: IconName; tone: Tone; path: string }[] = [
+    { key: 'listening', title: 'Listening', icon: 'headphones', tone: 'sky', path: '/listening' },
+    { key: 'speaking', title: 'Speaking', icon: 'mic', tone: 'rose', path: '/speaking' },
+    { key: 'vocabulary', title: 'Vocabulary', icon: 'cards', tone: 'emerald', path: '/vocabulary' },
+    { key: 'pronunciation', title: 'Pronunciation', icon: 'wave', tone: 'violet', path: '/pronunciation' },
+  ]
 
   return (
     <div>
-      <div className="bg-gradient-to-br from-indigo-600 to-indigo-800 text-white">
-        <div className="max-w-2xl mx-auto px-5 pt-8 pb-6">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-indigo-200 text-sm">Good to see you,</p>
-              <h1 className="text-2xl font-extrabold">{state.name || 'Learner'}</h1>
-            </div>
-            <Pill tone="indigo">
-              <Icon name="sparkles" className="w-3 h-3" />
-              {state.pathway === 'speaking' ? 'Speaking Focus' : state.pathway === 'listening' ? 'Listening Focus' : 'Balanced'}
-            </Pill>
-          </div>
-          <div className="mt-5 grid grid-cols-3 gap-2">
-            <Stat label="Points" value={state.points} icon="star" />
-            <Stat label="Streak" value={state.streak} icon="flame" />
-            <Stat label="Done" value={`${completedCount}/${total}`} icon="check" />
+      <div className="relative overflow-hidden bg-gradient-to-br from-indigo-600 via-indigo-600 to-violet-700 text-white pt-safe rounded-b-[32px] shadow-card">
+        <div aria-hidden className="absolute -top-16 -right-10 w-56 h-56 rounded-full bg-white/10 blur-2xl" />
+        <div aria-hidden className="absolute -bottom-20 -left-10 w-52 h-52 rounded-full bg-fuchsia-400/20 blur-3xl" />
+        <div className="relative max-w-2xl mx-auto px-5 pt-6 pb-7">
+          <p className="text-indigo-100 text-sm font-medium animate-fade-up">{greeting} 👋</p>
+          <h1 className="text-[28px] leading-tight font-extrabold tracking-tight animate-fade-up" style={stagger(1)}>{state.name || 'Student'}</h1>
+          <div className="mt-5 grid grid-cols-3 gap-2.5">
+            {stats.map((s, i) => (
+              <div key={s.label} className="rounded-2xl bg-white/15 ring-1 ring-white/20 backdrop-blur px-3 py-3 animate-slide-up" style={stagger(i + 2)}>
+                <Icon name={s.icon} className="w-4 h-4 text-amber-200" />
+                <p className="text-2xl font-extrabold leading-none mt-2"><AnimatedNumber value={s.value} /></p>
+                <p className="text-[11px] text-indigo-100 mt-1 font-semibold">{s.label}</p>
+              </div>
+            ))}
           </div>
         </div>
       </div>
 
-      <div className="max-w-2xl mx-auto px-4 py-5 space-y-5">
-        <section>
-          <h2 className="text-sm font-bold text-slate-500 uppercase tracking-wide mb-2">Continue learning</h2>
-          <Card onClick={() => navigate(rec.href)} className="p-4 flex items-center gap-3">
-            <span className="w-12 h-12 rounded-xl bg-indigo-600 text-white flex items-center justify-center">
-              <Icon name={rec.module === 'speaking' ? 'mic' : rec.module === 'listening' ? 'headphones' : rec.module === 'pronunciation' ? 'wave' : 'trophy'} />
-            </span>
-            <span className="flex-1">
-              <span className="block font-bold text-slate-900">{rec.title}</span>
-              <span className="block text-xs text-slate-500">{rec.subtitle}</span>
-            </span>
-            <Icon name="right" className="text-slate-400" />
+      <Page className="pt-6 space-y-6">
+        {pending.length > 0 && (
+          <section className="animate-slide-up" style={stagger(1)}>
+            <SectionTitle action={<Pill tone="amber">{pending.length} to do</Pill>}>From your teacher</SectionTitle>
+            <div className="space-y-2.5">
+              {pending.slice(0, 3).map((a, i) => {
+                const item = catalogById.get(a.activityId)
+                const late = isOverdue(a.due)
+                return (
+                  <Card key={a.id} onClick={() => item && navigate(item.href)} className="p-3.5 animate-slide-up" style={stagger(i)}>
+                    <div className="flex items-center gap-3.5">
+                      <span className={`w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 ${toneSoft(item ? moduleTone[item.module] : 'amber')}`}>
+                        <Icon name={item ? moduleIcon[item.module] : 'star'} className="w-6 h-6" />
+                      </span>
+                      <div className="flex-1 min-w-0">
+                        <p className="font-bold leading-snug">{a.title}</p>
+                        {a.instructions && <p className="text-[13px] text-slate-500 mt-0.5 line-clamp-2">{a.instructions}</p>}
+                        {a.due && <div className="mt-1.5"><Pill tone={late ? 'rose' : 'amber'}><Icon name="calendar" className="w-3 h-3" />{late ? 'Overdue · ' : 'Due '}{formatDue(a.due)}</Pill></div>}
+                      </div>
+                      <Icon name="right" className="w-4 h-4 text-slate-300" />
+                    </div>
+                  </Card>
+                )
+              })}
+              {pending.length > 3 && <p className="text-xs text-slate-400 text-center">+{pending.length - 3} more assignments</p>}
+            </div>
+          </section>
+        )}
+        {pending.length === 0 && finished > 0 && (
+          <Card as="div" className="p-3.5 flex items-center gap-3 animate-slide-up">
+            <span className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center"><Icon name="check" /></span>
+            <p className="text-sm font-semibold text-slate-700">All teacher assignments done — great work!</p>
           </Card>
+        )}
+
+        <section className="animate-slide-up" style={stagger(2)}>
+          <SectionTitle>{allDone ? 'Practise again' : 'Continue learning'}</SectionTitle>
+          <button
+            onClick={() => navigate(next.href)}
+            className="w-full text-left rounded-3xl bg-white border border-slate-200/70 shadow-card p-4 transition-all duration-200 ease-spring active:scale-[.98]"
+          >
+            <div className="flex items-center gap-3.5">
+              <span className={`w-14 h-14 rounded-2xl flex items-center justify-center shrink-0 ${toneSoft(moduleTone[next.module])}`}>
+                <Icon name={moduleIcon[next.module]} className="w-7 h-7" />
+              </span>
+              <div className="flex-1 min-w-0">
+                <Pill tone={moduleTone[next.module]}>{moduleLabel[next.module]}</Pill>
+                <p className="font-extrabold text-[17px] leading-snug mt-1">{next.title}</p>
+                <p className="text-[13px] text-slate-500">{next.meta}</p>
+              </div>
+              <span className="w-10 h-10 rounded-full bg-indigo-600 text-white flex items-center justify-center shadow-glow shrink-0"><Icon name="play" className="w-4 h-4 ml-0.5" /></span>
+            </div>
+            <div className="mt-4 flex items-center gap-3">
+              <ProgressBar value={pct} className="flex-1" />
+              <span className="text-xs font-bold text-slate-500 tabular-nums">{done.size}/{catalog.length} done</span>
+            </div>
+          </button>
+        </section>
+
+        <section className="animate-slide-up" style={stagger(3)}>
+          <SectionTitle>Today’s mission</SectionTitle>
+          <button
+            onClick={() => navigate(`/challenges/${mission.id}`)}
+            className="w-full text-left rounded-3xl bg-gradient-to-br from-amber-400 to-orange-500 text-white p-4 shadow-[0_12px_28px_-12px_rgba(245,158,11,.7)] transition-all duration-200 ease-spring active:scale-[.98]"
+          >
+            <div className="flex items-center gap-3.5">
+              <span className="w-12 h-12 rounded-2xl bg-white/25 flex items-center justify-center shrink-0"><Icon name="trophy" className="w-6 h-6" /></span>
+              <div className="flex-1 min-w-0">
+                <p className="font-extrabold leading-snug">{mission.title}</p>
+                <p className="text-sm text-white/90 mt-0.5 leading-snug">{mission.description}</p>
+              </div>
+              <Icon name="right" className="w-5 h-5 text-white/80" />
+            </div>
+          </button>
         </section>
 
         <section>
-          <h2 className="text-sm font-bold text-slate-500 uppercase tracking-wide mb-2">Today's mission</h2>
-          <Card onClick={() => navigate(`/challenges/${mission.id}`)} className="p-4 bg-amber-50 border-amber-200 flex items-center gap-3">
-            <span className="w-12 h-12 rounded-xl bg-amber-500 text-white flex items-center justify-center"><Icon name="trophy" /></span>
-            <span className="flex-1">
-              <span className="block font-bold text-slate-900">{mission.title}</span>
-              <span className="block text-xs text-slate-600">{mission.description}</span>
-            </span>
-            <Icon name="right" className="text-amber-500" />
-          </Card>
-        </section>
-
-        <section>
-          <h2 className="text-sm font-bold text-slate-500 uppercase tracking-wide mb-2">Practise by skill</h2>
+          <SectionTitle>Practise a skill</SectionTitle>
           <div className="grid grid-cols-2 gap-3">
-            <SkillCard title="Listening Lab" desc="Audio & quizzes" icon="headphones" href="/listening" tone="sky" />
-            <SkillCard title="Speaking Studio" desc="Roleplays & recording" icon="mic" href="/speaking" tone="rose" />
-            <SkillCard title="Vocabulary Bank" desc="Words in context" icon="cards" href="/vocabulary" tone="emerald" />
-            <SkillCard title="Pronunciation" desc="Sounds & stress" icon="wave" href="/pronunciation" tone="violet" />
+            {skills.map((s, i) => (
+              <Card key={s.key} onClick={() => navigate(s.path)} className="p-4 animate-slide-up" style={stagger(i, 200)}>
+                <span className={`w-11 h-11 rounded-2xl flex items-center justify-center ${toneSoft(s.tone)}`}><Icon name={s.icon} className="w-6 h-6" /></span>
+                <p className="font-extrabold mt-3">{s.title}</p>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  {s.key === 'vocabulary' ? `${vocabEntries.length} words` : `${catalog.filter((c) => c.module === s.key).length} activities`}
+                </p>
+              </Card>
+            ))}
           </div>
         </section>
 
-        <section>
-          <h2 className="text-sm font-bold text-slate-500 uppercase tracking-wide mb-2">Recent activity</h2>
-          {state.attempts.length === 0 ? (
-            <EmptyState title="No activity yet" desc="Complete a listening or speaking activity to see your progress here." />
-          ) : (
-            <div className="space-y-2">
-              {state.attempts.slice(0, 3).map((a) => (
-                <Card key={a.id} className="p-3 flex items-center gap-3">
-                  <span className="w-9 h-9 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center"><Icon name="check" className="w-4 h-4" /></span>
+        {state.attempts.length > 0 && (
+          <section className="animate-slide-up">
+            <SectionTitle>Recent activity</SectionTitle>
+            <Card as="div" className="divide-y divide-slate-100 overflow-hidden">
+              {state.attempts.slice(0, 4).map((a) => (
+                <div key={a.id} className="flex items-center gap-3 px-4 py-3">
+                  <span className={`w-9 h-9 rounded-xl flex items-center justify-center ${toneSoft(moduleTone[a.module])}`}><Icon name={moduleIcon[a.module]} className="w-[18px] h-[18px]" /></span>
                   <div className="flex-1 min-w-0">
-                    <p className="text-sm font-semibold text-slate-800 truncate">{a.title}</p>
-                    <p className="text-xs text-slate-500 capitalize">{a.module} · {formatDate(a.completedAt)}</p>
+                    <p className="text-sm font-semibold truncate">{a.title}</p>
+                    <p className="text-xs text-slate-400">{moduleLabel[a.module]} · {formatDate(a.completedAt)}</p>
                   </div>
-                </Card>
+                  {a.score !== undefined && a.total !== undefined && <Pill tone="emerald">{a.score}/{a.total}</Pill>}
+                </div>
               ))}
-            </div>
-          )}
-        </section>
-      </div>
+            </Card>
+          </section>
+        )}
+      </Page>
     </div>
   )
 }
 
 export function Learn() {
   const { state } = useApp()
-  const items = [
-    { title: 'Listening Lab', desc: 'Listen to conversations, answer questions, reveal the transcript.', icon: 'headphones' as IconName, href: '/listening', tone: 'sky', meta: `${listeningActivities.length} activities` },
-    { title: 'Speaking Studio', desc: 'Guided and free roleplay. Record or type your response.', icon: 'mic' as IconName, href: '/speaking', tone: 'rose', meta: `${roleplays.length} roleplays` },
-    { title: 'Vocabulary Bank', desc: 'Topic words with meanings, examples and review.', icon: 'cards' as IconName, href: '/vocabulary', tone: 'emerald', meta: `${state.savedVocab.length} saved` },
-    { title: 'Pronunciation Corner', desc: 'Minimal pairs, word stress and sentence practice.', icon: 'wave' as IconName, href: '/pronunciation', tone: 'violet', meta: `${pronunciationSets.length} sets` },
+  const done = completedIds(state)
+  const doneBy = (m: ModuleKey) => catalog.filter((c) => c.module === m && done.has(c.id)).length
+  const totalBy = (m: ModuleKey) => catalog.filter((c) => c.module === m).length
+  const items: { title: string; desc: string; icon: IconName; tone: Tone; path: string; mod: ModuleKey }[] = [
+    { title: 'Listening', desc: 'Audio missions with comprehension questions', icon: 'headphones', tone: 'sky', path: '/listening', mod: 'listening' },
+    { title: 'Speaking', desc: 'Roleplays and free speaking practice', icon: 'mic', tone: 'rose', path: '/speaking', mod: 'speaking' },
+    { title: 'Vocabulary', desc: `${vocabEntries.length} useful words with flashcards`, icon: 'cards', tone: 'emerald', path: '/vocabulary', mod: 'vocabulary' },
+    { title: 'Pronunciation', desc: 'Minimal pairs, word stress and sentences', icon: 'wave', tone: 'violet', path: '/pronunciation', mod: 'pronunciation' },
   ]
   return (
     <div>
-      <div className="max-w-2xl mx-auto px-5 pt-8 pb-2">
-        <h1 className="text-2xl font-extrabold text-slate-900">Learn</h1>
-        <p className="text-sm text-slate-500">Choose a skill. All modules are open to everyone.</p>
-      </div>
-      <div className="max-w-2xl mx-auto px-4 py-4 space-y-3">
-        {items.map((i) => (
-          <Card key={i.href} onClick={() => navigate(i.href)} className="p-4 flex items-center gap-3">
-            <span className={`w-12 h-12 rounded-xl flex items-center justify-center ${toneBg(i.tone)}`}><Icon name={i.icon} /></span>
-            <span className="flex-1">
-              <span className="block font-bold text-slate-900">{i.title}</span>
-              <span className="block text-xs text-slate-500">{i.desc}</span>
-              <Pill>{i.meta}</Pill>
-            </span>
-            <Icon name="right" className="text-slate-400" />
-          </Card>
+      <PageHeader title="Learn" subtitle="Choose a skill to practise" />
+      <Page className="space-y-3">
+        {items.map((it, i) => (
+          <ListCard
+            key={it.title}
+            index={i}
+            icon={it.icon}
+            tone={it.tone}
+            title={it.title}
+            subtitle={it.desc}
+            onClick={() => navigate(it.path)}
+            pills={it.mod !== 'vocabulary' ? <Pill tone={it.tone}>{doneBy(it.mod)}/{totalBy(it.mod)} completed</Pill> : <Pill tone="emerald">{state.savedVocab.length} saved</Pill>}
+          />
         ))}
-        <div className="pt-2">
-          <ProgressBar value={Math.min(100, state.points)} />
-          <p className="text-xs text-slate-400 mt-1 text-center">{state.points} points · {state.streak}-day streak</p>
-        </div>
-      </div>
+      </Page>
     </div>
   )
 }
